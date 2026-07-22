@@ -81,14 +81,16 @@ On Windows, installing `vgamepad` normally starts or supplies the ViGEmBus drive
 
 ## Microsoft Flight Simulator setup
 
-Start the application once so Windows creates the virtual Xbox 360 controller. In MSFS, create or edit a controller profile for that virtual controller and bind:
+In normal use, no manual MSFS controller setup is required. Start the application once so Windows creates the virtual Xbox 360 controller. MSFS should detect it automatically and apply its standard Xbox controller profile; the virtual left stick will then control roll and pitch immediately.
+
+If MSFS detects the virtual controller but the aircraft does not respond, create or edit its controller profile and check these bindings:
 
 | Virtual controller input | MSFS action |
 | --- | --- |
 | Left Stick X Axis | Ailerons Axis |
 | Left Stick Y Axis | Elevator Axis |
 
-Remove conflicting left-stick bindings from the same virtual-controller profile if MSFS assigned any automatically.
+Manual binding is therefore a troubleshooting step rather than part of the standard installation. Remove conflicting left-stick bindings from the same virtual-controller profile only if MSFS assigned controls that interfere with the yoke.
 
 ## Running the application
 
@@ -173,7 +175,7 @@ MSFS must be the foreground window. Click inside MSFS and press `F8` again. The 
 ### MSFS does not respond
 
 - Confirm MSFS lists a virtual Xbox 360 controller.
-- Confirm Left Stick X and Y are bound to Ailerons Axis and Elevator Axis.
+- MSFS normally assigns a working Xbox profile automatically. If it did not, bind Left Stick X and Y to Ailerons Axis and Elevator Axis manually.
 - Check that the yoke status reads **ACTIVE** and that the live output meters move.
 - Check for conflicting MSFS controller bindings.
 
