@@ -254,9 +254,11 @@ def save_config_bundle(
     presets: dict[str, Config],
     path: Path = CONFIG_PATH,
     *,
-    guide_acknowledged: bool = False,
+    guide_acknowledged: bool | None = None,
 ) -> str | None:
     """Atomically persist active settings and all named presets."""
+    if guide_acknowledged is None:
+        guide_acknowledged = load_guide_acknowledged(path)
     document = {
         "version": CONFIG_VERSION,
         "settings": asdict(config.validated()),
