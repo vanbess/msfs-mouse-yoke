@@ -81,14 +81,31 @@ On Windows, installing `vgamepad` normally starts or supplies the ViGEmBus drive
 
 ## Microsoft Flight Simulator setup
 
-Start the application once so Windows creates the virtual Xbox 360 controller. In MSFS, create or edit a controller profile for that virtual controller and bind:
+MSFS should detect the virtual Xbox 360 controller and apply working left-stick bindings automatically. However, its default controller sensitivity profile may apply another response curve after this application's processing. Two curves, deadzones, or temporal filters compound one another and can cause unexpectedly rapid acceleration near full deflection or excessive lag around neutral.
+
+The application displays an **MSFS Setup Guide** on first launch and keeps it available from the main toolbar. Before tuning aircraft presets, select the virtual Xbox controller under **Options → Controls Options → Sensitivity** and establish this neutral baseline:
+
+| MSFS sensitivity setting | Recommended baseline |
+| --- | --- |
+| Sensitivity + | `0%` |
+| Sensitivity − | `0%` |
+| Dead Zone | `0%` |
+| Neutral | `0%` |
+| Extremity Dead Zone | `0%` |
+| Reactivity | `100%` |
+
+Save the resulting MSFS controller preset. Labels may vary slightly between simulator updates; leave any available curve and deadzone controls at their neutral or linear values.
+
+With MSFS neutralized, the application's response graph accurately represents the virtual-stick curve delivered to the simulator. The default app Response Curve of `1.65` deliberately softens response around neutral and becomes steeper toward the edges. Use `1.00` when establishing a completely linear baseline.
+
+If MSFS detects the virtual controller but the aircraft does not respond, create or edit its controller profile and check these bindings:
 
 | Virtual controller input | MSFS action |
 | --- | --- |
 | Left Stick X Axis | Ailerons Axis |
 | Left Stick Y Axis | Elevator Axis |
 
-Remove conflicting left-stick bindings from the same virtual-controller profile if MSFS assigned any automatically.
+Manual axis binding is a troubleshooting step rather than part of the standard installation. Remove conflicting left-stick bindings from the same virtual-controller profile only if MSFS assigned controls that interfere with the yoke.
 
 ## Running the application
 
@@ -173,7 +190,7 @@ MSFS must be the foreground window. Click inside MSFS and press `F8` again. The 
 ### MSFS does not respond
 
 - Confirm MSFS lists a virtual Xbox 360 controller.
-- Confirm Left Stick X and Y are bound to Ailerons Axis and Elevator Axis.
+- MSFS normally assigns a working Xbox profile automatically. If it did not, bind Left Stick X and Y to Ailerons Axis and Elevator Axis manually.
 - Check that the yoke status reads **ACTIVE** and that the live output meters move.
 - Check for conflicting MSFS controller bindings.
 
