@@ -14,6 +14,7 @@ from msfs_mouse_yoke import (
     calculate_targets,
     load_config,
     load_config_bundle,
+    load_guide_acknowledged,
     process_axis,
     save_config,
     save_config_bundle,
@@ -136,6 +137,22 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(config.deadzone, 0.08)
             self.assertEqual(config.outer_threshold, 1.0)
             self.assertEqual(presets, {})
+
+    def test_setup_guide_acknowledgement_is_stored_outside_presets(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            self.assertIsNone(
+                save_config_bundle(
+                    Config(),
+                    {"Test aircraft": Config(response_exponent=2.0)},
+                    path,
+                    guide_acknowledged=True,
+                )
+            )
+            self.assertTrue(load_guide_acknowledged(path))
+            _config, presets, warning = load_config_bundle(path)
+            self.assertIsNone(warning)
+            self.assertEqual(presets["Test aircraft"].response_exponent, 2.0)
 
 
 if __name__ == "__main__":

@@ -233,10 +233,28 @@ def load_config(path: Path = CONFIG_PATH) -> tuple[Config, str | None]:
     return config, warning
 
 
+def load_guide_acknowledged(path: Path = CONFIG_PATH) -> bool:
+    """Return whether the one-time MSFS calibration guide was acknowledged.
+
+    This UI preference is deliberately kept outside ``Config`` so aircraft
+    presets never copy or alter it. Missing and older settings files return
+    False, causing the important guide to appear once after an upgrade.
+    """
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(document, dict):
+            return False
+        return document.get("msfs_setup_guide_acknowledged") is True
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return False
+
+
 def save_config_bundle(
     config: Config,
     presets: dict[str, Config],
     path: Path = CONFIG_PATH,
+    *,
+    guide_acknowledged: bool = False,
 ) -> str | None:
     """Atomically persist active settings and all named presets."""
     document = {
@@ -246,6 +264,8 @@ def save_config_bundle(
             name: asdict(preset.validated())
             for name, preset in sorted(presets.items(), key=lambda item: item[0].casefold())
         },
+        # Application-level preference; intentionally not part of a preset.
+        "msfs_setup_guide_acknowledged": guide_acknowledged,
     }
     # Replace only after the complete temporary file is written, so a crash
     # cannot normally leave a half-written primary settings file.
@@ -846,6 +866,7 @@ class MouseYokeApp:
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.events: queue.Queue[UiEvent] = queue.Queue()
         self.config, self.presets, load_warning = load_config_bundle()
+        self.guide_acknowledged = load_guide_acknowledged()
         self.controller = YokeController(self.config, self.events)
         self._closing = False
         self._save_after_id: str | None = None
@@ -863,6 +884,10 @@ class MouseYokeApp:
             self._append_log("warning", load_warning)
         self.controller.start()
         self.root.after(self.POLL_MS, self._poll)
+        if not self.guide_acknowledged:
+            # Delay until the main window is visible so the modal has a clear
+            # parent and does not appear behind Tk during startup.
+            self.root.after(600, self._show_msfs_setup_guide)
 
     def _build_ui(self) -> None:
         """Construct status, command, settings, output, and log panels."""
@@ -892,6 +917,16 @@ class MouseYokeApp:
         self.engage_button.pack(side="left", padx=(0, 6))
         ttk.Button(controls, text="Recenter", command=self.controller.recenter).pack(side="left", padx=6)
         ttk.Button(controls, text="Reset Defaults", command=self._reset_defaults).pack(side="left", padx=6)
+        guide_button = ttk.Button(
+            controls,
+            text="MSFS Setup Guide",
+            command=self._show_msfs_setup_guide,
+        )
+        guide_button.pack(side="left", padx=6)
+        ToolTip(
+            guide_button,
+            "Open the required MSFS controller calibration baseline. Use it to prevent MSFS from applying a second response curve on top of this app.",
+        )
         ttk.Button(controls, text="Exit", command=self.close).pack(side="right")
 
         content = ttk.Panedwindow(outer, orient="horizontal")
@@ -1090,9 +1125,128 @@ class MouseYokeApp:
 
     def _save_settings(self) -> None:
         self._save_after_id = None
-        error = save_config_bundle(self.config, self.presets)
+        error = save_config_bundle(
+            self.config,
+            self.presets,
+            guide_acknowledged=self.guide_acknowledged,
+        )
         if error:
             self._append_log("error", error)
+
+    def _show_msfs_setup_guide(self) -> None:
+        """Show the required neutral MSFS controller-profile baseline."""
+        if self._closing:
+            return
+        existing = self.root.children.get("msfs_setup_guide")
+        if isinstance(existing, tk.Toplevel):
+            existing.lift()
+            existing.focus_force()
+            return
+
+        dialog = tk.Toplevel(self.root, name="msfs_setup_guide")
+        dialog.title("MSFS Controller Setup Guide")
+        dialog.transient(self.root)
+        dialog.resizable(True, True)
+        dialog.minsize(650, 560)
+        dialog.geometry("720x650")
+        dialog.columnconfigure(0, weight=1)
+        dialog.rowconfigure(0, weight=1)
+
+        body = ttk.Frame(dialog, padding=18)
+        body.grid(sticky="nsew")
+        body.columnconfigure(0, weight=1)
+
+        ttk.Label(
+            body,
+            text="Required MSFS sensitivity baseline",
+            font=("TkDefaultFont", 15, "bold"),
+        ).grid(row=0, column=0, sticky="w")
+        ttk.Label(
+            body,
+            text=(
+                "MSFS can process the virtual Xbox stick a second time after this app. "
+                "A non-linear MSFS profile compounds the app curve and can cause the "
+                "very rapid acceleration often felt near the edge of the control range."
+            ),
+            wraplength=670,
+            justify="left",
+        ).grid(row=1, column=0, sticky="ew", pady=(8, 12))
+
+        steps = (
+            "1. Start this app so the virtual Xbox 360 controller exists.",
+            "2. In MSFS, open Options → Controls Options.",
+            "3. Select the virtual Xbox 360 controller created by this app.",
+            "4. Open its Sensitivity settings and use the neutral baseline below.",
+            "5. Save the MSFS controller preset, then tune aircraft response here.",
+        )
+        ttk.Label(
+            body,
+            text="\n".join(steps),
+            justify="left",
+            wraplength=670,
+        ).grid(row=2, column=0, sticky="ew", pady=(0, 12))
+
+        values = ttk.LabelFrame(body, text="Recommended MSFS values", padding=10)
+        values.grid(row=3, column=0, sticky="ew")
+        values.columnconfigure(0, weight=1)
+        values.columnconfigure(1, weight=1)
+        recommended = (
+            ("Sensitivity +", "0%"),
+            ("Sensitivity −", "0%"),
+            ("Dead Zone", "0%"),
+            ("Neutral", "0%"),
+            ("Extremity Dead Zone", "0%"),
+            ("Reactivity", "100%"),
+        )
+        for row, (setting, value) in enumerate(recommended):
+            ttk.Label(values, text=setting).grid(row=row, column=0, sticky="w", padx=8, pady=3)
+            ttk.Label(values, text=value, font=("TkDefaultFont", 10, "bold")).grid(
+                row=row, column=1, sticky="e", padx=8, pady=3
+            )
+
+        ttk.Label(
+            body,
+            text=(
+                "Why this matters: with MSFS neutral, the blue graph in this app is the "
+                "actual virtual-stick curve sent to the simulator. The app's default "
+                "Response Curve of 1.65 deliberately softens the centre and becomes "
+                "progressively steeper toward the edges. Set it to 1.00 for a fully "
+                "linear baseline before tuning an aircraft. Response Smoothing affects "
+                "timing rather than the static curve."
+            ),
+            wraplength=670,
+            justify="left",
+        ).grid(row=4, column=0, sticky="ew", pady=(14, 8))
+        ttk.Label(
+            body,
+            text=(
+                "MSFS labels can vary slightly by simulator update. If an option is not "
+                "shown, leave the available curve and deadzone controls at their neutral "
+                "or linear values. Assistance settings and aircraft flight models may "
+                "still affect how a given aircraft responds."
+            ),
+            wraplength=670,
+            justify="left",
+            foreground="#555555",
+        ).grid(row=5, column=0, sticky="ew", pady=(0, 14))
+
+        def acknowledge() -> None:
+            self.guide_acknowledged = True
+            self._save_settings()
+            self._append_log("info", "MSFS controller setup guide acknowledged.")
+            dialog.destroy()
+
+        button_row = ttk.Frame(body)
+        button_row.grid(row=6, column=0, sticky="e")
+        ttk.Button(button_row, text="Close", command=dialog.destroy).pack(side="right", padx=(6, 0))
+        ttk.Button(
+            button_row,
+            text="I have configured MSFS",
+            command=acknowledge,
+        ).pack(side="right")
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog.grab_set()
+        dialog.focus_force()
 
     def _schedule_graph_redraw(self, _event: tk.Event[tk.Misc] | None = None) -> None:
         """Coalesce resize/slider events into one graph render."""
